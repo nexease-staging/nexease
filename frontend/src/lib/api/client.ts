@@ -252,7 +252,8 @@ export async function apiRequest<T>(
       return retried;
     }
 
-    if(isUnsafeMethod(method) && !path.startsWith("/auth/")) notify(errorBody.error?.message ?? "Could not save. Please try again.", response.status===403?"warning":"error");
+    // Screens that show their own inline errors opt out of the generic error popup.
+    if(isUnsafeMethod(method) && !path.startsWith("/auth/") && !/^\/business\/banking\//.test(path)) notify(errorBody.error?.message ?? "Could not save. Please try again.", response.status===403?"warning":"error");
     throw new APIRequestError({
       status: response.status,
       code:
@@ -267,7 +268,7 @@ export async function apiRequest<T>(
   }
 
   creationReceipt?.complete();
-  if(isUnsafeMethod(method) && !/\/(auth|ai|ocr|lookup|preview|validate|subscription|owner|notifications|share\/log|business\/jobs|business\/recipes|business\/e-invoices|business\/e-way-bills|business\/daily-work|business\/payroll|business\/labour-invoice|business\/workforce|business\/bulk-assign)\//.test(path)) notify(body.message || "Your changes were saved successfully.");
+  if(isUnsafeMethod(method) && !/\/(auth|ai|ocr|lookup|preview|validate|subscription|owner|notifications|share\/log|business\/jobs|business\/recipes|business\/e-invoices|business\/e-way-bills|business\/daily-work|business\/payroll|business\/labour-invoice|business\/workforce|business\/bulk-assign|business\/banking)\//.test(path)) notify(body.message || "Your changes were saved successfully.");
   return body;
 }
 

@@ -111,6 +111,9 @@ def key_for(kind,d):
         return sha256((d.get('employee_id',d.get('payee',''))+'|'+d['date']+'|'+d['reference']).encode()).hexdigest()
     if kind=='policy':return d['effective_from']
     if kind=='gst_settings':return 'registration'
+    if kind=='bank_rules':
+        from hashlib import sha256
+        return sha256((d['category']+'|'+d['keywords'].upper()).encode()).hexdigest()[:24]
     if kind=='gst_adjustments':return d['direction']+':'+d['document_number']
     import uuid
     return uuid.uuid4().hex
@@ -142,7 +145,7 @@ def records(request,kind,record_id=None):
     if kind not in SCHEMAS:return R.not_found(message='Unknown collection.',request=request)
     module='expenses' if kind=='expenses' else 'taxation' if kind.startswith('gst_') else 'workforce'
     if not getattr(request.api_organization,module+'_enabled',True):return R.forbidden(message=module.title()+' is disabled by your organisation administrator.',request=request)
-    perm=SCHEMAS[kind]['permission']+('.read' if request.method=='GET' else '.manage')
+    perm=SCHEMAS[kind]['permission']+('.read' if request.method=='GET' else SCHEMAS[kind].get('write_action','.manage'))
     if not permitted(request,perm):return R.forbidden(message='Permission denied.',request=request)
     org=request.api_organization
     try:
