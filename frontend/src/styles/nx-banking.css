@@ -108,6 +108,7 @@ td.nbk-row-actions{text-align:right;white-space:nowrap}
 .nbk-row-actions{display:table-cell}
 .nbk-row-actions>*+*{margin-left:6px}
 .nbk-ok{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:#0d7a52}
+.nbk-pending{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:#9a5b00}
 .nbk-status{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:550;background:var(--nx-surface-muted);color:var(--nx-text-muted)}
 .nbk-status[data-tone=ok]{background:#e3f6ee;color:#0d6b49}.nbk-status[data-tone=warn]{background:#fff3dc;color:#8a5a00}
 .nbk-scroll{max-height:60vh;overflow:auto}
@@ -117,6 +118,7 @@ td.nbk-row-actions{text-align:right;white-space:nowrap}
 
 .nbk-form{display:grid;gap:14px}
 .nbk-form>label,.nbk-two-fields label{display:grid;gap:4px;font-size:12.5px;color:var(--nx-text-muted)}
+.nbk-form>label.nbk-check{display:inline-flex;align-items:center;gap:8px;justify-self:start;font-size:13px;color:var(--nx-text)}
 .nbk-two-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .nbk-drop{display:grid;justify-items:center;gap:8px;padding:24px 16px;border:2px dashed var(--nx-border);border-radius:12px;text-align:center;font-size:13.5px;color:var(--nx-text-muted)}
 .nbk-drop.has-file{border-color:var(--nx-primary);background:var(--nx-primary-soft)}

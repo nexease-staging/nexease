@@ -186,7 +186,7 @@ export default function BankingHub() {
                         <td data-label="Progress"><span className="nbk-progress" aria-hidden="true"><span style={{ width: `${(s.matched / Math.max(s.lines, 1)) * 100}%` }} /></span><small>{s.matched} of {s.lines} lines done</small></td>
                         <td data-label="Closing balance">{rupees(s.closing_balance)}</td>
                         <td className="nbk-row-actions">
-                          {s.matched < s.lines && can("bank_statements.reconcile") ? <button type="button" className="nx-button nx-secondary nx-btn-sm" disabled={busy === s.id} onClick={() => void rerun(s.id)}><Wand2 size={14} aria-hidden="true" />{busy === s.id ? "Matching…" : "Match again"}</button> : <span className="nbk-ok"><CheckCircle2 size={14} aria-hidden="true" />Reconciled</span>}
+                          {s.matched >= s.lines ? <span className="nbk-ok"><CheckCircle2 size={14} aria-hidden="true" />Reconciled</span> : can("bank_statements.reconcile") ? <button type="button" className="nx-button nx-secondary nx-btn-sm" disabled={busy === s.id} onClick={() => void rerun(s.id)}><Wand2 size={14} aria-hidden="true" />{busy === s.id ? "Matching…" : "Match again"}</button> : <span className="nbk-pending"><CircleAlert size={14} aria-hidden="true" />{s.lines - s.matched} to review</span>}
                           <button type="button" className="nx-button nx-secondary nx-btn-sm" onClick={() => setStatementId(s.id)}>Open</button>
                         </td>
                       </tr>
