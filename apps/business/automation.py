@@ -67,6 +67,13 @@ def payrow(org,employee,month,policy,mode,*,suggest=False):
                 raise ValueError('Partial-day paid leave needs manual monthly inputs.')
             day=max(lo,start)
             while day<=min(hi,end):paid.add(day.isoformat());day+=timedelta(days=1)
+        weekly=(prefs.data.get('weekly_off') if prefs else '') or 'sunday'
+        if employee.data['basis']=='monthly' and weekly!='none':
+            # Monthly salary covers the weekly off; daily and hourly workers are paid only for days worked.
+            wd=['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].index(weekly);day=start
+            while day<=end:
+                if day.weekday()==wd and day.isoformat() not in days:paid.add(day.isoformat())
+                day+=timedelta(days=1)
         if days&paid:raise ValueError('Work overlaps paid leave: '+employee.data['name'])
         paid_days=Decimal(len(days|paid))
         if suggest:

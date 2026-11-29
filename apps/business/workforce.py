@@ -95,3 +95,111 @@ def payslips(request,run_id):
                 archive.writestr(code+'-'+row['employee_id']+'-'+run.key+'.pdf',payslip_pdf(request.api_organization,run,row))
         return binary(out.getvalue(),'application/zip','Payslips-'+run.key+'.zip')
     except (ValueError,ValidationError) as e:return R.validation_error(message=str(e),request=request)
+
+
+@api_login_required
+@require_http_methods(['GET'])
+def summary(request):
+    """Money position and month-to-date picture for the workforce dashboard.
+
+    team: salary you still owe (approved/paid runs after payments) and advances your people still owe you.
+    clients: unpaid workforce invoices and approved work not yet invoiced.
+    month: this month's approved work value (what you can bill) against wages earned for the same days.
+    """
+    from decimal import Decimal
+    from .payroll import amount, money, billable_value
+    from .automation import advances, run_data, bounds
+    org = request.api_organization
+    can_pay, can_labour = permitted(request, 'payroll.read'), permitted(request, 'labour.read')
+    if not (can_pay or can_labour):
+        return R.forbidden(message='Workforce permission required.', request=request)
+    today = date.today()
+    month = request.GET.get('month') or today.strftime('%Y-%m')
+    try:
+        first, last = bounds(month)
+    except (ValueError, TypeError) as e:
+        return R.validation_error(message=str(e), request=request)
+    employees = {str(e.id): e for e in Record.objects(organization=org, kind='employees')}
+    data = {'month': month, 'as_of': today.isoformat()}
+    zero = Decimal(0)
+
+    if can_pay:
+        people = {}
+        runs = []
+        for r in Record.objects(organization=org, kind='payruns').order_by('-key'):
+            d = run_data(r)['data']
+            if d['status'] in ('approved', 'paid'):
+                for row in d['rows']:
+                    p = people.setdefault(row['employee_id'], {'salary_due': zero, 'months': []})
+                    due = amount(row['outstanding'])
+                    if due:
+                        p['salary_due'] += due
+                        p['months'].append(r.key)
+            if len(runs) < 6:
+                runs.append({'month': r.key, 'status': d['status'], 'net_total': d['net_total'], 'outstanding': d.get('outstanding_total', '0.00'), 'employees': len(d['rows'])})
+        rows = []
+        for eid, e in employees.items():
+            adv = sum((amount(a['outstanding']) for a in advances(org, eid)), zero)
+            due = people.get(eid, {}).get('salary_due', zero)
+            if not (e.data.get('active') or due or adv):
+                continue
+            rows.append({'employee_id': eid, 'name': e.data['name'], 'code': e.key, 'designation': e.data.get('designation', ''),
+                         'salary_due': money(due), 'advance_due': money(adv), 'net': money(due - adv) if due >= adv else '-' + money(adv - due),
+                         'months': sorted(people.get(eid, {}).get('months', []))})
+        rows.sort(key=lambda x: (-(amount(x['salary_due']) + amount(x['advance_due'])), x['name']))
+        salary = sum((amount(x['salary_due']) for x in rows), zero)
+        adv = sum((amount(x['advance_due']) for x in rows), zero)
+        data['team'] = {'salary_due': money(salary), 'advance_due': money(adv), 'people': rows,
+                        'active': sum(1 for e in employees.values() if e.data.get('active'))}
+        data['payruns'] = runs
+
+    if can_labour:
+        sites = {str(s.id): s for s in Record.objects(organization=org, kind='sites')}
+        live = [a for a in Record.objects(organization=org, kind='assignments', data__status='active')
+                if a.data['start_date'] <= today.isoformat() <= a.data['end_date']]
+        present = {t.data['employee_id'] for t in Record.objects(organization=org, kind='timesheets', data__date=today.isoformat(), data__status='approved')}
+        deployed = {a.data['employee_id'] for a in live}
+        data['today'] = {'deployed': len(deployed), 'present': len(deployed & present), 'marked': len(present),
+                         'pending_timesheets': Record.objects(organization=org, kind='timesheets', data__status='draft').count()}
+        work = list(Record.objects(organization=org, kind='timesheets', data__status='approved', data__date__gte=first.isoformat(), data__date__lte=last.isoformat()))
+        billable = sum((billable_value(w.data) for w in work if w.data.get('site_id')), zero)
+        wages = zero
+        for w in work:
+            e = employees.get(w.data['employee_id'])
+            if not e:
+                continue
+            rate = amount(e.data.get('rate', 0))
+            basis = e.data.get('basis')
+            hours = amount(w.data.get('hours', 0))
+            if basis == 'daily':
+                wages += rate if hours > 0 else zero
+            elif basis == 'hourly':
+                wages += rate * hours
+            elif basis == 'monthly':
+                wages += rate / Decimal(last.day) if hours > 0 else zero
+            wages += amount(w.data.get('overtime_hours', 0)) * amount(e.data.get('overtime_rate', 0))
+        data['month_work'] = {'billable': money(billable), 'wages': money(wages), 'days': len({(w.data['employee_id'], w.data['date']) for w in work})}
+        if permitted(request, 'invoices.read'):
+            from apps.sales.models import Invoice, Customer
+            names = {c.code: c.name for c in Customer.objects(organization=org, code__in=[s.data.get('customer_code') for s in sites.values() if s.data.get('customer_code')])}
+            site_rows = []
+            unbilled_total = zero
+            client_total = zero
+            for sid, s in sites.items():
+                invoices = list(Invoice.objects(organization=org, workforce_billing_key__startswith=sid + ':'))
+                linked = {tid for i in invoices if i.status != 'CANCELLED' for tid in i.workforce_timesheet_ids}
+                approved = list(Record.objects(organization=org, kind='timesheets', data__site_id=sid, data__status='approved'))
+                unbilled = sum((billable_value(w.data) for w in approved if str(w.id) not in linked), zero)
+                this_month = sum((billable_value(w.data) for w in approved if first.isoformat() <= w.data['date'] <= last.isoformat()), zero)
+                outstanding = sum((Decimal(str(i.balance_due)) for i in invoices if i.status in ('ISSUED', 'PARTIALLY_PAID')), zero)
+                drafts = sum(1 for i in invoices if i.status == 'DRAFT')
+                if not (s.data.get('active') or unbilled or outstanding):
+                    continue
+                unbilled_total += unbilled
+                client_total += outstanding
+                site_rows.append({'site_id': sid, 'site': s.data['name'], 'customer_code': s.data.get('customer_code', ''),
+                                  'client': names.get(s.data.get('customer_code', ''), ''), 'workers': sum(1 for a in live if a.data['site_id'] == sid), 'this_month': money(this_month),
+                                  'unbilled': money(unbilled), 'outstanding': money(outstanding), 'drafts': drafts})
+            site_rows.sort(key=lambda x: -(amount(x['unbilled']) + amount(x['outstanding'])))
+            data['clients'] = {'outstanding': money(client_total), 'unbilled': money(unbilled_total), 'sites': site_rows}
+    return R.success(data=data, request=request)

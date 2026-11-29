@@ -32,7 +32,7 @@ def calculate(employee, attendance, policy):
     gross=base+overtime+additions
     pf_wages=amount(attendance.get('pf_wages',0),'PF wages')
     esi_wages=amount(attendance.get('esi_wages',0),'ESI wages')
-    if pf_wages>gross or esi_wages>gross:raise ValueError('Contribution wages cannot exceed gross earnings.')
+    if pf_wages>Decimal(money(gross)) or esi_wages>Decimal(money(gross)):raise ValueError('Contribution wages cannot exceed gross earnings.')
     pf=employer_pf=esi=employer_esi=Decimal(0)
     if employee.get('pf_member'):
         if not policy.get('confirmed'):raise ValueError('Confirm the applicable contribution policy before running payroll.')

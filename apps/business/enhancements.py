@@ -50,6 +50,19 @@ def invoice_zip(request):
     except (ValueError,TypeError,ValidationError) as e:return R.validation_error(message=str(e),request=request)
 
 
+def suggested_inputs(org,employee,month,policy,*,suggest):
+    """Monthly inputs from approved attendance. PF/ESI members get wage amounts filled from earned
+    wages (PF: regular wages before overtime and additions; ESI: gross) unless the user keeps their own."""
+    from .payroll import calculate
+    if not (employee.data.get('pf_member') or employee.data.get('esi_member')):
+        return payrow(org,employee,month,policy,'automatic',suggest=suggest)['inputs']
+    d=dict(payrow(org,employee,month,policy,'automatic',suggest=True)['inputs'])
+    if d.get('own_wage_bases'):return d
+    plain=calculate({**employee.data,'pf_member':False,'esi_member':False},{**d,'pf_wages':'0','esi_wages':'0'},policy)
+    d.update(pf_wages=plain['base'] if employee.data.get('pf_member') else '0',esi_wages=plain['gross'] if employee.data.get('esi_member') else '0')
+    return d
+
+
 @api_login_required
 @require_http_methods(['GET','POST'])
 @write_lock
@@ -64,7 +77,7 @@ def populate_inputs(request):
         for e in Record.objects(organization=org,kind='employees'):
             if not (e.data.get('active') or e.data.get('end_date')) or e.data['joining_date']>last.isoformat() or (e.data.get('end_date') and e.data['end_date']<first.isoformat()):continue
             if request.method=='GET' and str(e.id)!=params.get('employee_id'):continue
-            row=payrow(org,e,month,policy,'automatic',suggest=request.method=='GET');clean=validate('attendance',row['inputs'],org);prepared.append((e,clean))
+            prepared.append((e,validate('attendance',suggested_inputs(org,e,month,policy,suggest=request.method=='GET'),org)))
         if request.method=='GET':
             if len(prepared)!=1:raise ValueError('Select an employee employed in this month.')
             return R.success(data={'inputs':prepared[0][1]},request=request)
