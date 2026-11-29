@@ -56,8 +56,9 @@ def payroll(request):
             payments=list(run.data.get('payments',[]));remaining=run_data(run)['data']['rows']
             if any(x['reference']==reference for x in payments):raise ValueError('Payment reference already recorded in this payroll.')
             if action=='paid':
-                if payments:raise ValueError('Use individual payments to settle remaining balances.')
-                payments=[{'employee_id':r['employee_id'],'amount':r['outstanding'],'reference':reference,'date':paid_date,'payment_mode':payment_mode,'payment_account':payment_ac} for r in remaining if amount(r['outstanding'])]
+                due=[r for r in remaining if amount(r['outstanding'])]
+                if not due:raise ValueError('Nothing is left to pay in this payroll.')
+                payments=payments+[{'employee_id':r['employee_id'],'amount':r['outstanding'],'reference':reference,'date':paid_date,'payment_mode':payment_mode,'payment_account':payment_ac} for r in due]
             else:
                 eid=str(p.get('employee_id',''));row=next((r for r in remaining if r['employee_id']==eid),None);value=amount(p.get('amount'))
                 if not row or value<=0 or value>amount(row['outstanding']):raise ValueError('Payment must be positive and no greater than this employee’s salary balance.')

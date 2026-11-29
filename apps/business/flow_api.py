@@ -129,12 +129,15 @@ def labour_invoice(request):
         if product.item_type!='service':raise ValueError('LABOUR-SERVICE must be migrated to a service master by the upgrade command.')
         from .billing import clean_details,settings
         line=InvoiceItem(product=product,item_type='service',item_name=product.name,hsn_code=p.get('hsn_code') or product.hsn_code,unit='MONTH',quantity=1,unit_price=subtotal,tax_rate=rate,line_subtotal=subtotal,line_tax=tax,line_total=total)
+        if 'billing_details' in p and isinstance(p['billing_details'],dict) and not p['billing_details'].get('place_of_supply'):
+            from .tally_outbox import state_code
+            p['billing_details']={**p['billing_details'],'place_of_supply':(customer.gstin or '')[:2] if re.fullmatch(r'[0-9]{2}',(customer.gstin or '')[:2]) else state_code(customer.state or '')}
         details={**settings(org),**clean_details({**p['billing_details'],'site_name':site.data['name'],'service_from':first.isoformat(),'service_to':last.isoformat()},org,[line])} if 'billing_details' in p else {}
         selected=choice.get();number=allocate(org,'Invoice',selected.get('number','') if selected and selected.get('mode')=='manual' else None,document_date=when)
         if Invoice.objects(organization=org,invoice_number=number).first():raise ValueError('Number exists. Choose another number or higher sequence.')
         token=choice.set(None)
         try:
-            invoice=Invoice(organization=org,invoice_number=number,workforce_billing_key=key,workforce_timesheet_ids=[str(w.id) for w in work],customer=customer,invoice_date=when,due_date=due,items=[line],billing_details=details,subtotal=subtotal,tax_amount=tax,total_amount=total,balance_due=total,billing_name=customer.name,billing_address=customer.billing_address,billing_state=customer.state,billing_city=customer.city,billing_pincode=customer.pincode,customer_gstin=customer.gstin,created_by=request.api_user,direct_entry=True,stock_review_required=False,notes='Labour services: '+site.data['name']+' / '+month+'. Approved timesheets linked; no stock movement.').save()
+            invoice=Invoice(organization=org,invoice_number=number,workforce_billing_key=key,workforce_timesheet_ids=[str(w.id) for w in work],customer=customer,invoice_date=when,due_date=due,items=[line],billing_details=details,subtotal=subtotal,tax_amount=tax,total_amount=total,balance_due=total,billing_name=customer.name,billing_address=customer.billing_address,billing_state=customer.state,billing_city=customer.city,billing_pincode=customer.pincode,customer_gstin=customer.gstin,created_by=request.api_user,direct_entry=True,stock_review_required=False,notes='Manpower services at '+site.data['name']+' for '+first.strftime('%B %Y')+'.').save()
         finally:choice.reset(token)
         audit(request,'labour_invoice',invoice.id,'draft-from-work')
         return R.success(data={'invoice_number':invoice.invoice_number,'existing':False},request=request)

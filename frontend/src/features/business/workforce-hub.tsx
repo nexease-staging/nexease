@@ -3,16 +3,15 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Building2, CalendarCheck, ClipboardList, FileSpreadsheet, IndianRupee, Timer, Users, Wallet } from "lucide-react";
-import StatCard from "@/components/ui/stat-card";
-import { apiRequest } from "@/lib/api/client";
+import { ArrowRight, FileSpreadsheet } from "lucide-react";
 import { PopulateInputs } from "./operations-panels";
 import BusinessWorkspace, { exportWorkbook, getConfig } from "./workspace";
 import PayrollPanel from "./payroll-panel";
-import { WorkforceBalances, DailyAttendance, LabourBilling } from "./automation-panel";
+import AttendanceBoard from "./attendance-board";
+import ClientBilling from "./client-billing";
 import { BulkAssignments, BooksTools } from "./pro-panels";
 import LabourReport from "./labour-report";
-import ApprovalsInbox from "./workforce-approvals";
+import WorkforceDashboard, { WorkforceBalancesPanel } from "./workforce-dashboard";
 
 const pages: Record<string, { title: string; kinds: string[]; description: string }> = {
   employees: { title: "Employees", kinds: ["employees"], description: "Your people, employment details and pay rates." },
@@ -37,7 +36,6 @@ function Header({ title, children }: { title: string; children?: ReactNode }) {
 
 export default function WorkforceHub({ section = "dashboard" }: { section?: string }) {
   const config = useQuery({ queryKey: ["business-config"], queryFn: getConfig });
-  const overview = useQuery({ queryKey: ["workforce-overview"], queryFn: async () => (await apiRequest<Record<string, number>>("/business/workforce/overview/")).data, enabled: section === "dashboard" });
   const [error, setError] = useState("");
 
   if (pages[section]) {
@@ -50,7 +48,7 @@ export default function WorkforceHub({ section = "dashboard" }: { section?: stri
       </div>
     );
   }
-  if (section === "attendance") return <div className="nxl-screen"><Header title="Daily attendance">Mark who worked today, site by site.</Header><DailyAttendance /></div>;
+  if (section === "attendance") return <div className="nxl-screen"><Header title="Daily attendance">Tick who came to work, adjust hours or overtime, and approve. Payroll and client billing read this automatically.</Header><AttendanceBoard /></div>;
   if (section === "payruns" || section === "payslips") {
     return (
       <div className="nxl-screen">
@@ -61,8 +59,8 @@ export default function WorkforceHub({ section = "dashboard" }: { section?: stri
       </div>
     );
   }
-  if (section === "billing") return <div className="nxl-screen"><Header title="Client service billing">Turn approved timesheets into client invoices.</Header><div className="space-y-4"><LabourBilling /><LabourReport /></div></div>;
-  if (section === "accounts") return <div className="nxl-screen"><Header title="Workforce accounts">Salary and advance balances, and books sync.</Header><div className="space-y-4"><WorkforceBalances /><BooksTools /></div></div>;
+  if (section === "billing") return <div className="nxl-screen"><Header title="Client service billing">Turn approved timesheets into client invoices.</Header><div className="space-y-4"><ClientBilling /><LabourReport /></div></div>;
+  if (section === "accounts") return <div className="nxl-screen"><Header title="Workforce accounts">Salary and advance balances, and books sync.</Header><div className="space-y-4"><WorkforceBalancesPanel /><BooksTools /></div></div>;
   if (section === "settings") {
     return (
       <div className="space-y-4">
@@ -102,56 +100,5 @@ export default function WorkforceHub({ section = "dashboard" }: { section?: stri
   }
   if (section !== "dashboard") return <p>Workforce page not found.</p>;
 
-  const o = overview.data ?? {};
-  const has = (k: string) => o[k] !== undefined;
-  const cards = [
-    has("employees") && { key: "employees", label: "Active employees", icon: Users, tone: "info" as const, href: "/workforce/employees", value: o.employees, hint: "On the payroll" },
-    has("assignments") && { key: "assignments", label: "Deployed today", icon: Building2, tone: "success" as const, href: "/workforce/assignments", value: o.assignments, hint: `across ${o.sites ?? 0} active site${o.sites === 1 ? "" : "s"}` },
-    has("pending_leave") && { key: "pending_leave", label: "Leave to approve", icon: CalendarCheck, tone: o.pending_leave ? "warning" as const : "success" as const, href: "/workforce/leave", value: o.pending_leave, hint: "Requested" },
-    has("pending_timesheets") && { key: "pending_timesheets", label: "Timesheets to approve", icon: Timer, tone: o.pending_timesheets ? "warning" as const : "success" as const, href: "/workforce/timesheets", value: o.pending_timesheets, hint: "In draft" },
-    has("draft_payruns") && { key: "draft_payruns", label: "Draft pay runs", icon: IndianRupee, tone: o.draft_payruns ? "violet" as const : "neutral" as const, href: "/workforce/payruns", value: o.draft_payruns, hint: "Waiting for approval" },
-  ].filter(Boolean) as Array<{ key: string; label: string; icon: typeof Users; tone: "info" | "success" | "warning" | "violet" | "neutral"; href: string; value: number; hint: string }>;
-
-  return (
-    <div className="nxl-screen">
-      <header className="nxl-header">
-        <div className="min-w-0">
-          <h1>Workforce</h1>
-          <p className="nx-muted">People, sites, attendance, payroll and client billing.</p>
-        </div>
-        <div className="nxl-toolbar">
-          <Link className="nx-button nx-secondary" href="/workforce/payruns"><Wallet size={16} aria-hidden="true" />Run payroll</Link>
-          <Link className="nx-button" href="/workforce/attendance"><ClipboardList size={16} aria-hidden="true" />Mark attendance</Link>
-        </div>
-      </header>
-      <div className="nxw-quick" role="toolbar" aria-label="Workforce quick actions">
-        <Link className="nx-button" href="/workforce/attendance"><ClipboardList size={16} aria-hidden="true" />Mark attendance</Link>
-        <Link className="nx-button nx-secondary" href="/workforce/payruns"><Wallet size={16} aria-hidden="true" />Run payroll</Link>
-      </div>
-      {overview.error ? <p role="alert" className="nxl-error">{overview.error.message}</p> : null}
-      <div className="nx-kpi-strip nxw-kpis" data-cols={String(Math.min(cards.length || 4, 5))}>
-        {overview.isLoading
-          ? Array.from({ length: 4 }, (_, i) => <StatCard key={i} label="Loading" icon={Users} value="" loading />)
-          : cards.map((c) => <StatCard key={c.key} label={c.label} icon={c.icon} tone={c.tone} href={c.href} value={String(c.value ?? 0)} hint={c.hint} />)}
-      </div>
-      <div className="nxw-grid">
-        <ApprovalsInbox />
-        <section className="nxl-panel p-4" aria-label="Monthly workflow">
-          <h2 className="nxw-panel-title">Your monthly workflow</h2>
-          <ol className="nxw-steps">
-            {[["assignments", "Assign your team", "Workers to sites and shifts"], ["attendance", "Record daily work", "Attendance and timesheets"], ["payruns", "Approve payroll", "Calculate, approve, pay"], ["billing", "Bill your clients", "Invoices from approved time"]].map(([path, label, hint], i) => (
-              <li key={path}>
-                <Link href={`/workforce/${path}`}>
-                  <span className="nxw-step-num">{i + 1}</span>
-                  <span><strong>{label}</strong><span>{hint}</span></span>
-                  <ArrowRight size={16} aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </section>
-      </div>
-      <div className="mt-4"><WorkforceBalances /></div>
-    </div>
-  );
+  return <WorkforceDashboard />;
 }
