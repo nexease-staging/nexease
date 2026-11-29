@@ -103,7 +103,7 @@ def direct_invoice(request):
         goods=any(i.item_type=='goods' for i in invoice_items)
         total=sum(x.line_total for x in invoice_items)
         number=incoming(org,'Invoice',number,document_date=when)
-        invoice=Invoice(billing_details=details,organization=org,invoice_number=number,customer=customer,invoice_date=when,due_date=due,items=invoice_items,subtotal=sum(x.line_subtotal for x in invoice_items),tax_amount=sum(x.line_tax for x in invoice_items),discount_amount=sum(x.discount for x in invoice_items),total_amount=total,balance_due=total,billing_name=customer.name,billing_address=customer.billing_address,billing_state=customer.state,billing_city=customer.city,billing_pincode=customer.pincode,customer_gstin=customer.gstin,created_by=user,notes=('DIRECT ENTRY: stock deducted; review negative quantities. ' if goods else 'SERVICE INVOICE: no stock movement. ')+text(p,'notes',limit=700),direct_entry=True,stock_review_required=goods).save()
+        invoice=Invoice(billing_details=details,organization=org,invoice_number=number,customer=customer,invoice_date=when,due_date=due,items=invoice_items,subtotal=sum(x.line_subtotal for x in invoice_items),tax_amount=sum(x.line_tax for x in invoice_items),discount_amount=sum(x.discount for x in invoice_items),total_amount=total,balance_due=total,billing_name=customer.name,billing_address=customer.billing_address,billing_state=customer.state,billing_city=customer.city,billing_pincode=customer.pincode,customer_gstin=customer.gstin,created_by=user,notes=text(p,'notes',limit=700),direct_entry=True,stock_review_required=goods).save()
         mark_invoice_write(invoice)
         if goods:
             move(invoice,user,warehouse)

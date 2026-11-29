@@ -146,6 +146,8 @@ class MadeToOrderSellingTests(ProductionFixture):
         self.assertEqual(invoice.billing_details["recipe_snapshot"][str(self.almirah.id)][0]["per_unit"], "4")
         notes = [m.notes for m in StockMovement.objects(organization=self.org, reference_id=str(invoice.id))]
         self.assertTrue(all("made-to-order" in n for n in notes))
+        self.assertEqual(invoice.notes, "", "internal stock notes must not print on the customer's invoice")
+        self.assertTrue(invoice.stock_review_required)
         # A later recipe change must not affect the reversal of this invoice.
         self.call(recipes_api.recipes, "post", {"made_to_order": True, "materials": [{"product": str(self.ply.id), "per_unit": "10"}]}, product_id=str(self.almirah.id))
         reverse(invoice, self.user)
