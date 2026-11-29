@@ -285,6 +285,9 @@ class EWayBillTests(Fixture):
         self.assertEqual((method, sent["vehicleNo"], sent["fromState"], sent["reasonCode"]), ("PUT", "MH14XY9876", 27, "1"))
         rec = self.record(cid)
         self.assertEqual((rec["vehicle"], rec["valid_until"]), ("MH14XY9876", "29/11/2026 11:59:00 PM"))
+        # Keep the extension window closed whatever the real date and time are.
+        later = (ewaybill.ist_now() + timedelta(days=3)).strftime("%d/%m/%Y %I:%M:%S %p")
+        get_db().nexease_eway_bills.update_one({"source_id": cid}, {"$set": {"valid_until": later}})
 
         status, body = self.ewb(action="extend", kind="challan", id=cid, mode="1", vehicle="MH14XY9876", from_place="Talegaon", from_pin="410507",
                                 reason="5", remaining_distance="30")
