@@ -55,7 +55,15 @@ export interface MigrationBatch {
   skipped_rows: number;
   failed_rows: number;
 
-  validation_issues?: Array<{row_number: number; errors: Array<{field: string | null; code: string; message: string}>}>;
+  filename?: string | null;
+  validation_issues?: MigrationIssue[];
+  existing_rows?: number;
+  file_summary?: {
+    columns?: string[] | null;
+    mapping?: Record<string, string> | null;
+    sheet_name?: string | null;
+    header_row?: number | null;
+  };
   validation_result: MigrationResult;
   import_result: MigrationResult;
   error_summary: MigrationResult;
@@ -65,6 +73,12 @@ export interface MigrationBatch {
 
   created_at: string | null;
   updated_at: string | null;
+}
+
+export interface MigrationIssue {
+  row_number: number;
+  errors: Array<{ field: string | null; code: string; message: string }>;
+  source?: Record<string, unknown>;
 }
 
 export interface MigrationListData {
@@ -97,6 +111,16 @@ export interface MigrationUploadedFile {
   >;
 
   sheet_name: string | null;
+  header_row?: number;
+  skipped_rows?: number;
+  suggested_mapping?: Record<string, string>;
+}
+
+export interface MigrationField {
+  label: string;
+  required: boolean;
+  hint?: string;
+  aliases?: string[];
 }
 
 export interface MigrationUploadData {

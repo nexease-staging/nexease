@@ -479,6 +479,9 @@ def migration_upload_api(
                             "sheet_name"
                         )
                     ),
+                    "header_row": parsed_file.get("header_row", 1),
+                    "skipped_rows": parsed_file.get("skipped_rows", 0),
+                    "suggested_mapping": _suggested(batch, parsed_file.get("columns", [])),
                 },
             },
             message=(
@@ -585,6 +588,23 @@ def migration_validate_api(
         )
     )
 
+def _suggested(batch, columns):
+    from apps.migration.services.migration_mapping_service import MigrationMappingService
+    try:
+        return MigrationMappingService.suggest_mapping(migration_type=batch.migration_type, source_columns=columns)
+    except Exception:
+        return {}
+
+
+def _skip_invalid(request):
+    import json
+    try:
+        body = json.loads(request.body or b"{}")
+    except (ValueError, TypeError):
+        return False
+    return isinstance(body, dict) and body.get("skip_invalid_rows") is True
+
+
 @api_login_required
 @employee_migration_access
 @api_rate_limit(
@@ -631,6 +651,7 @@ def migration_import_api(
                     request.api_organization
                 ),
                 batch_id=batch_id,
+                skip_invalid_rows=_skip_invalid(request),
             )
         )
 
@@ -697,8 +718,10 @@ def migration_template_api(request, migration_type):
     for key,spec in fields.items():
         note='Use an existing organization record.' if key.endswith(('_id','_code','_sku','_number')) else 'Enter a value.'
         if key.endswith('_date'):note='Use YYYY-MM-DD.'
-        if key=='bank_account_id':note='Copy the ID from the bank account detail/API; bank account must be active.'
+        if key=='bank_account_id':note='The bank account name, account number or its last 4 digits, as in Banking.'
+        if key=='payment_method':note='Cash, Bank transfer (NEFT/RTGS/IMPS), UPI, Cheque, Card or Other.'
+        if spec.get('hint'):note=spec['hint']
         if spec.get('choices'):note='Allowed values: '+', '.join(spec['choices'])+'.'
         if migration_type=='EMPLOYEES' and key=='employment_type':note+=' site = client site; inhouse = own office staff.'
-        guides.append([key,'Yes' if spec.get('required') else 'No',note])
-    return workbook_response({'Data':[list(fields)],'Example only':[list(fields),[('Example worker' if k=='name' else EXAMPLES.get(k,'')) if migration_type=='EMPLOYEES' else EXAMPLES.get(k,'Example') for k in fields]],'Column guide':guides,'Read me':[['NexEase migration template'],['Fill the Data sheet. Do not rename the column headers.'],['Import master records before transactions. Run validation before import.'],['Opening inventory requires existing product and warehouse codes.'],['Sales invoices require fulfilled sales orders; vendor bills require fully received purchase orders.'],['Payment imports require issued/posted documents and an existing bank account.'],['Use one payment allocation per row with a unique reference number.'],['Review the validation results. Imported draft invoices/bills must be issued/posted separately.']]},'NexEase-'+migration_type)
+        guides.append([spec.get('label',key)+' ('+key+')','Yes' if spec.get('required') else 'No',note])
+    return workbook_response({'Data':[list(fields)],'Example only':[list(fields),[('Example worker' if k=='name' else EXAMPLES.get(k,'')) if migration_type=='EMPLOYEES' else EXAMPLES.get(k,'Example') for k in fields]],'Column guide':guides,'Read me':[['NexEase migration template'],['Fill the Data sheet. You can also upload your own Excel or CSV export (Tally, Busy, Vyapar): NexEase finds the columns for you.'],['Import master records before transactions. Run validation before import.'],['Opening inventory requires existing product and warehouse codes.'],['Sales invoices require fulfilled sales orders; vendor bills require fully received purchase orders.'],['Payment imports need issued invoices or posted bills, and a bank account named as it is in Banking.'],['Use one payment allocation per row with a unique reference number.'],['Review the validation results. Imported draft invoices/bills must be issued/posted separately.']]},'NexEase-'+migration_type)

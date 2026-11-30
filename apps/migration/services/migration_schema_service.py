@@ -876,3 +876,79 @@ for _key, _spec in BUSINESS_SCHEMAS['employees']['fields'].items():
     if _spec.get('choices'):
         MigrationSchemaService.SCHEMAS['EMPLOYEES']['fields'][_key]['choices'] = list(_spec['choices'])
 MigrationSchemaService.SCHEMAS['EMPLOYEES']['fields']['employment_type']['aliases'] += ('work location type', 'work_location_type')
+
+
+# --------------------------------------------------------------------------------------------
+# Column names used by Tally, Busy, Vyapar, Zoho and everyday Excel sheets, so their exports map
+# without manual work. Codes, category and unit are optional: NexEase fills them in (see
+# migration_row_enricher), because Tally ledgers and many price lists have no codes.
+# --------------------------------------------------------------------------------------------
+_EXTRA_ALIASES = {
+    "CUSTOMERS": {
+        "code": ("party code", "ledger code", "account code", "customer no", "alias"),
+        "name": ("party name", "party", "ledger name", "ledger", "account name", "name of party", "customer", "buyer", "buyer name",
+                 "client", "client name", "company name", "particulars"),
+        "email": ("e-mail", "e mail", "email id", "e-mail id", "mail"),
+        "phone": ("mobile no", "mobile no.", "mob no", "mobile", "contact no", "contact", "phone no", "telephone", "whatsapp", "cell"),
+        "gstin": ("gstin/uin", "gstin uin", "gst in", "gst", "gst no.", "gstin no", "party gstin", "gst registration no"),
+        "billing_address": ("address", "address 1", "address line 1", "billing address 1", "full address"),
+        "state": ("state name", "place of supply", "pos", "state/ut"),
+        "pincode": ("pin", "pin code no", "post code"),
+    },
+    "SUPPLIERS": {
+        "code": ("party code", "ledger code", "account code", "supplier no", "alias"),
+        "name": ("party name", "party", "ledger name", "ledger", "account name", "name of party", "supplier", "vendor", "seller",
+                 "company name", "particulars"),
+        "email": ("e-mail", "e mail", "email id", "e-mail id", "mail"),
+        "phone": ("mobile no", "mobile no.", "mob no", "mobile", "contact no", "contact", "phone no", "telephone", "whatsapp", "cell"),
+        "gstin": ("gstin/uin", "gstin uin", "gst in", "gst", "gst no.", "gstin no", "party gstin", "gst registration no"),
+        "address": ("address 1", "address line 1", "full address"),
+        "state": ("state name", "state/ut"),
+        "pincode": ("pin", "post code"),
+    },
+    "PRODUCTS": {
+        "sku": ("item no", "item id", "part no", "part number", "product id", "article code", "code", "alias", "stock item code"),
+        "name": ("stock item", "stock item name", "item", "particulars", "product description", "material", "material name"),
+        "category": ("stock group", "under", "item category", "type"),
+        "unit": ("units", "unit of measurement", "uqc", "measure", "base unit", "base units"),
+        "cost_price": ("purchase rate", "cost rate", "buy price", "standard cost", "purchase cost", "p rate"),
+        "selling_price": ("sale rate", "sales rate", "selling price", "price", "s rate", "standard selling price", "list price", "mrp"),
+        "brand": ("make", "company"),
+    },
+    "WAREHOUSES": {
+        "code": ("godown code", "location code", "store code", "branch code"),
+        "name": ("godown", "godown name", "location", "location name", "store", "store name", "branch"),
+    },
+    "INVENTORY": {
+        "product_sku": ("item code", "product code", "code", "stock item code", "part no"),
+        "warehouse_code": ("godown", "godown code", "location", "store"),
+        "quantity": ("closing quantity", "closing stock", "stock", "balance quantity", "balance qty", "qty in hand", "on hand", "quantity on hand", "opening qty"),
+    },
+}
+for _kind, _fields in _EXTRA_ALIASES.items():
+    for _field, _aliases in _fields.items():
+        _spec = MigrationSchemaService.SCHEMAS[_kind]["fields"][_field]
+        _spec["aliases"] = tuple(dict.fromkeys(tuple(_spec.get("aliases", ())) + _aliases))
+
+for _kind, _p in (("CUSTOMERS", "C"), ("SUPPLIERS", "S")):
+    MigrationSchemaService.SCHEMAS[_kind]["fields"]["code"]["required"] = False
+    MigrationSchemaService.SCHEMAS[_kind]["fields"]["code"]["hint"] = f"Leave empty to number them automatically ({_p}-0001, {_p}-0002…)."
+MigrationSchemaService.SCHEMAS["PRODUCTS"]["fields"]["category"]["required"] = False
+MigrationSchemaService.SCHEMAS["PRODUCTS"]["fields"]["category"]["hint"] = "Empty rows go to the category General."
+MigrationSchemaService.SCHEMAS["PRODUCTS"]["fields"]["unit"]["required"] = False
+MigrationSchemaService.SCHEMAS["PRODUCTS"]["fields"]["unit"]["hint"] = "Empty rows use PCS."
+MigrationSchemaService.SCHEMAS["PRODUCTS"]["fields"]["hsn_code"] = {
+    "label": "HSN/SAC", "required": False, "aliases": ("hsn", "hsn code", "hsn/sac", "hsn sac", "sac", "sac code", "hsn no", "hsn number")}
+MigrationSchemaService.SCHEMAS["PRODUCTS"]["fields"]["item_type"] = {
+    "label": "Goods or service", "required": False, "aliases": ("item type", "goods/service", "goods or service", "nature", "is service")}
+
+for _kind, _number in (("CUSTOMER_PAYMENTS", "invoice"), ("SUPPLIER_PAYMENTS", "bill")):
+    _f = MigrationSchemaService.SCHEMAS[_kind]["fields"]
+    _f["bank_account_id"].update(label="Bank account", hint="The account name, account number or its last 4 digits.",
+                                 aliases=("bank_account_id", "bank account", "bank", "bank name", "account", "deposited to", "paid from", "paid through", "bank account id"))
+    _f["payment_method"].update(label="Payment method", aliases=("payment_method", "payment method", "mode", "payment mode", "mode of payment", "method"))
+    _f["payment_date"].update(label="Payment date", aliases=("payment_date", "payment date", "date", "receipt date", "paid on"))
+    _f["reference_number"].update(label="Reference / UTR", aliases=("reference_number", "reference number", "reference", "ref no", "utr", "utr no", "cheque no", "transaction id", "voucher no"))
+    _f["amount"].update(label="Amount", aliases=("amount", "amount paid", "paid amount", "received amount", "amount received"))
+    _numkey = f"{_number}_number"
+    _f[_numkey].update(label=f"{_number.title()} number", aliases=(_numkey, f"{_number} number", f"{_number} no", f"{_number} no.", f"{_number}", "against", "ref invoice"))

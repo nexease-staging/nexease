@@ -3230,6 +3230,7 @@ class MigrationAPIV1RegressionTestCase(
         import_mock.assert_called_once_with(
             organization=self.organization,
             batch_id=str(self.batch.id),
+            skip_invalid_rows=False,
         )
 
     def test_import_migration_rejects_get(
@@ -3391,6 +3392,7 @@ class MigrationAPIV1RegressionTestCase(
         import_mock.assert_called_once_with(
             organization=self.organization,
             batch_id=str(self.batch.id),
+            skip_invalid_rows=False,
         )
 
     def test_import_migration_validation_error_is_rejected(
@@ -3433,4 +3435,5 @@ class MigrationAPIV1RegressionTestCase(
         import_mock.assert_called_once_with(
             organization=self.organization,
             batch_id=str(self.batch.id),
+            skip_invalid_rows=False,
         )

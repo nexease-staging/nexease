@@ -414,6 +414,8 @@ class MigrationImportServiceTestCase(
                 "selling_price":
                     "150.00",
                 "barcode": "",
+                "hsn_code": "",
+                "item_type": "goods",
             },
         )
 

@@ -171,6 +171,9 @@ class MigrationPreviewService:
             )
         )
 
+        from apps.migration.services.migration_row_enricher import enrich
+        mapped_rows = enrich(organization=organization, migration_type=batch.migration_type, rows=mapped_rows)
+
         # ==================================================
         # START VALIDATION
         # ==================================================
@@ -218,7 +221,40 @@ class MigrationPreviewService:
         # COMPLETE VALIDATION
         # ==================================================
 
+        # Row numbers match the spreadsheet (a title block above the headings shifts them), and rows
+        # that need fixing keep their original values for the downloadable error file.
+        offset = int(parsed.get("header_row") or 1) - 1
+        try:
+            from apps.migration.services.migration_schema_service import MigrationSchemaService
+            labels = {k: v.get("label", k) for k, v in MigrationSchemaService.get_fields(batch.migration_type).items()}
+        except Exception:
+            labels = {}
+        missing = {"PRODUCT_NOT_FOUND": "Products", "WAREHOUSE_NOT_FOUND": "Warehouses", "CUSTOMER_NOT_FOUND": "Customers",
+                   "SUPPLIER_NOT_FOUND": "Suppliers", "PO_NOT_FOUND": "Purchase orders"}
+        for result_row, mapped_row in zip(validation["rows"], mapped_rows):
+            for error in result_row.get("errors") or []:
+                field, code = error.get("field"), error.get("code")
+                value = str((mapped_row or {}).get(field) or "").strip() if field else ""
+                if code in missing and value:
+                    error["message"] = f"{labels.get(field, field)} {value} is not in NexEase yet. Import {missing[code].lower()} first, or correct the value."
+                elif code == "DUPLICATE_IN_FILE":
+                    who = str((mapped_row or {}).get("name") or value or "This row").strip()
+                    error["message"] = f"{who} appears more than once in this file. Only the first row is imported."
+        for result_row in validation["rows"]:
+            for error in result_row.get("errors") or []:
+                field, message = error.get("field"), str(error.get("message") or "")
+                if field in labels and message.startswith(field + " "):
+                    column = mapping.get(field)
+                    name = labels[field] + (f" ({column})" if column and column.casefold() != labels[field].casefold() else "")
+                    error["message"] = name + message[len(field):]
+                    error["message"] = error["message"][0].upper() + error["message"][1:]
+        for result_row, source_row in zip(validation["rows"], source_rows):
+            result_row["row_number"] = int(result_row.get("row_number") or 0) + offset
+            if not result_row.get("valid"):
+                result_row["source"] = source_row
+
         summary = {
+            "header_row": parsed.get("header_row") or 1,
             "migration_type":
                 validation[
                     "migration_type"

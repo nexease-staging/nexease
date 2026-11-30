@@ -15,14 +15,10 @@ class MigrationMappingService:
     def normalize(
         value,
     ):
-        return " ".join(
-            str(value or "")
-            .strip()
-            .casefold()
-            .replace("_", " ")
-            .replace("-", " ")
-            .split()
-        )
+        """'Mobile No.' -> 'mobile no', 'GSTIN/UIN' -> 'gstin uin', 'E-Mail' -> 'e mail', 'customer_code' -> 'customer code'."""
+        text = str(value or "").strip().casefold()
+        text = "".join(ch if ch.isalnum() else " " for ch in text)
+        return " ".join(text.split())
 
     @classmethod
     def suggest_mapping(
@@ -64,50 +60,19 @@ class MigrationMappingService:
                 cls.normalize(column)
             ] = column
 
-        mapping = {}
-
-        for (
-            target_field,
-            definition,
-        ) in fields.items():
-
-            candidates = [
-                target_field,
-                definition.get(
-                    "label",
-                    "",
-                ),
-                *definition.get(
-                    "aliases",
-                    (),
-                ),
-            ]
-
-            matched_column = None
-
-            for candidate in candidates:
-                normalized_candidate = (
-                    cls.normalize(
-                        candidate
-                    )
-                )
-
-                if (
-                    normalized_candidate
-                    in normalized_sources
-                ):
-                    matched_column = (
-                        normalized_sources[
-                            normalized_candidate
-                        ]
-                    )
-                    break
-
-            if matched_column:
-                mapping[
-                    target_field
-                ] = matched_column
-
+        # Strong matches (field name or label) first, then aliases; a column is used once.
+        mapping, used = {}, set()
+        for strong in (True, False):
+            for target_field, definition in fields.items():
+                if target_field in mapping:
+                    continue
+                candidates = [target_field, definition.get("label", "")] if strong else list(definition.get("aliases", ()))
+                for candidate in candidates:
+                    column = normalized_sources.get(cls.normalize(candidate))
+                    if column and column not in used:
+                        mapping[target_field] = column
+                        used.add(column)
+                        break
         return mapping
 
     @classmethod

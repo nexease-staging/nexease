@@ -10,7 +10,7 @@ from apps.core.services.background_upload_service import (
     BackgroundUploadService,
 )
 from apps.migration.services.migration_api_service import (
-    MigrationAPIService,
+    MigrationAPIService, MigrationAPIValidationError,
 )
 from apps.migration.services.migration_batch_service import (
     MigrationBatchService,
@@ -167,8 +167,9 @@ class MigrationUploadServiceTestCase(
             )
         )
 
-        with self.assertRaises(
-            MigrationFileParserError
+        # Parser problems reach the API as validation errors (400), not server errors.
+        with self.assertRaisesRegex(
+            MigrationAPIValidationError, "Migration file is empty"
         ):
             MigrationAPIService.upload_file(
                 user=self.user,

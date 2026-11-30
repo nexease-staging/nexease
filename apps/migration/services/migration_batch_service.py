@@ -333,6 +333,7 @@ class MigrationBatchService:
     def start_import(
         *,
         batch,
+        allow_invalid=False,
     ):
         if batch is None:
             raise ValueError(
@@ -345,7 +346,7 @@ class MigrationBatchService:
                 "can be imported."
             )
 
-        if batch.invalid_rows > 0:
+        if batch.invalid_rows > 0 and not (allow_invalid and batch.valid_rows > 0):
             raise ValueError(
                 "Migration contains invalid rows. "
                 "Resolve validation errors before "
@@ -395,11 +396,13 @@ class MigrationBatchService:
                 "be non-negative integers."
             )
 
+        # Invalid rows skipped on purpose ("import the rows that are ready") count as skipped.
+        allowed = batch.valid_rows + (batch.invalid_rows if (getattr(batch, "options", None) or {}).get("skip_invalid_rows") else 0)
         if (
             imported_rows
             + skipped_rows
             + failed_rows
-            > batch.valid_rows
+            > allowed
         ):
             raise ValueError(
                 "Import row counts cannot "
