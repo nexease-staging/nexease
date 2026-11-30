@@ -40,7 +40,8 @@ let calls: { path: string; method?: string; body?: unknown }[] = [];
 
 beforeEach(() => {
   stage = "uploaded"; calls = [];
-  history = [base({ id: "old", migration_type: "PRODUCTS", status: "COMPLETED", imported_rows: 6, filename: "Item-price-list.xlsx" })];
+  history = [base({ id: "old", migration_type: "PRODUCTS", status: "COMPLETED", imported_rows: 6, filename: "Item-price-list.xlsx" }),
+             base({ id: "stock", migration_type: "INVENTORY", status: "COMPLETED", imported_rows: 4, invalid_rows: 1, skipped_rows: 1, filename: "Opening-stock.xlsx", validation_result: {} })];
   vi.mocked(apiRequest).mockImplementation(((path: string, options?: { method?: string; body?: unknown }) => {
     calls.push({ path, method: options?.method, body: options?.body });
     if (path.startsWith("/migrations/?")) return Promise.resolve({ data: { migrations: history, count: history.length } });
@@ -66,9 +67,13 @@ describe("data migration", () => {
     wrap();
     const plan = screen.getByRole("navigation", { name: "What to import" });
     expect(await within(plan).findByText("6 products imported")).toBeInTheDocument();
-    expect(within(plan).getByText("Import warehouses first")).toBeInTheDocument();
+    expect(within(plan).getByText("Import customers and warehouses first")).toBeInTheDocument();
+    expect(within(plan).getByText("4 stock lines imported")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Import customers" })).toBeInTheDocument();
     expect(screen.getByText("Item-price-list.xlsx")).toBeInTheDocument();
+    // The history list has no row details, but rows left out can still be downloaded.
+    fireEvent.click(screen.getByRole("button", { name: "Rows to fix" }));
+    expect(exportWorkbook).toHaveBeenCalledWith("/migrations/stock/errors/", "stock-lines-rows-to-fix.xlsx");
   });
 
   it("imports a Tally party list: columns, review, import the ready rows, done", async () => {

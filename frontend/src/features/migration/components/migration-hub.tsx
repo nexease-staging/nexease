@@ -119,7 +119,7 @@ export default function MigrationHub() {
                           <td>{DONE.has(b.status) ? <>{plural(b.imported_rows, k)}{b.skipped_rows ? `, ${b.skipped_rows} skipped` : ""}</> : b.total_rows ? `${b.total_rows} rows` : "—"}</td>
                           <td><span className="nmg-pill" data-tone={st.tone}>{st.label}</span></td>
                           <td className="nmg-right">
-                            {left > 0 && b.validation_result ? (
+                            {left > 0 ? (
                               <button type="button" className="nmg-link" onClick={() => exportWorkbook(`/migrations/${b.id}/errors/`, `${k.plural.replace(/\s+/g, "-")}-rows-to-fix.xlsx`).catch((e) => setError(errorText(e, "Download failed.")))}>
                                 <Download size={14} aria-hidden="true" />Rows to fix
                               </button>
