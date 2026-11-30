@@ -13,6 +13,36 @@ FIELDS={
  'CUSTOMER_PAYMENTS':{'invoice_number':True,'amount':True,'payment_method':True,'bank_account_id':True,'payment_date':True,'reference_number':True,'notes':False},
  'SUPPLIER_PAYMENTS':{'bill_number':True,'amount':True,'payment_method':True,'bank_account_id':True,'payment_date':True,'reference_number':True,'notes':False},
 }
+METHODS={'CASH':'CASH','BANK TRANSFER':'BANK_TRANSFER','BANK_TRANSFER':'BANK_TRANSFER','BANK':'BANK_TRANSFER','NEFT':'BANK_TRANSFER','RTGS':'BANK_TRANSFER',
+ 'IMPS':'BANK_TRANSFER','ONLINE':'BANK_TRANSFER','NET BANKING':'BANK_TRANSFER','UPI':'UPI','GPAY':'UPI','GOOGLE PAY':'UPI','PHONEPE':'UPI','PAYTM':'UPI',
+ 'CHEQUE':'CHEQUE','CHECK':'CHEQUE','CHQ':'CHEQUE','DD':'CHEQUE','CARD':'CARD','CREDIT CARD':'CARD','DEBIT CARD':'CARD','OTHER':'OTHER'}
+
+
+def payment_method(value):
+    return METHODS.get(' '.join(str(value or '').replace('-',' ').upper().split()), str(value or '').strip().upper())
+
+
+def bank_account(org,value):
+    """An account by its ID, its name, its full number or the last 4+ digits of the number."""
+    v=str(value or '').strip()
+    if not v:return None
+    active=BankAccount.objects(organization=org,is_active=True)
+    try:
+        hit=active.filter(id=v).first()
+        if hit:return hit
+    except (ValidationError,Exception):
+        pass
+    named=list(active.filter(account_name__iexact=v))
+    if len(named)==1:return named[0]
+    digits=''.join(ch for ch in v if ch.isdigit())
+    if len(digits)>=4:
+        numbered=[a for a in active if (a.account_number or '').replace(' ','').endswith(digits)]
+        if len(numbered)==1:return numbered[0]
+        if len(numbered)>1:raise ValueError(f'More than one bank account ends with {digits}. Use the account name.')
+    if len(named)>1:raise ValueError(f'More than one bank account is named {v}. Use the account number.')
+    return None
+
+
 def validate_financial(org,kind,row,seen):
     errors=[];d={}
     try:
@@ -37,11 +67,15 @@ def validate_financial(org,kind,row,seen):
             number='invoice_number' if kind=='CUSTOMER_PAYMENTS' else 'bill_number'
             doc=model.objects(organization=org,**{number:d[number]}).first()
             statuses=['ISSUED','PARTIALLY_PAID'] if kind=='CUSTOMER_PAYMENTS' else ['POSTED','PARTIALLY_PAID']
-            if not doc or doc.status not in statuses:raise ValueError('Referenced document must be posted/issued and unpaid.')
-            value=amount(d['amount'])
-            if value<=0 or value>doc.balance_due:raise ValueError('Payment amount exceeds balance or is zero.')
-            if d['payment_method'] not in ('CASH','BANK_TRANSFER','UPI','CHEQUE','CARD','OTHER'):raise ValueError('Invalid payment method.')
-            if not BankAccount.objects(organization=org,id=d['bank_account_id'],is_active=True).first():raise ValueError('Active bank account ID not found.')
+            if not doc or doc.status not in statuses:raise ValueError(f"{'Invoice' if kind=='CUSTOMER_PAYMENTS' else 'Bill'} {d[number]} was not found, or it is not issued or already paid.")
+            value=amount(str(d['amount']).replace(',','').replace('₹','').replace('Rs.','').strip())
+            d['amount']=str(value)
+            if value<=0 or value>doc.balance_due:raise ValueError(f'Amount must be more than 0 and at most the balance due ({doc.balance_due}).')
+            d['payment_method']=payment_method(d['payment_method'])
+            if d['payment_method'] not in ('CASH','BANK_TRANSFER','UPI','CHEQUE','CARD','OTHER'):raise ValueError('Payment method must be Cash, Bank transfer, UPI, Cheque, Card or Other.')
+            account=bank_account(org,d['bank_account_id'])
+            if not account:raise ValueError(f"Bank account {d['bank_account_id']} was not found. Use the account name or number as it is in Banking.")
+            d['bank_account_id']=str(account.id)
             pm=CustomerPayment if kind=='CUSTOMER_PAYMENTS' else SupplierPayment
             if pm.objects(organization=org,reference_number=key).first():return {'valid':False,'errors':[{'field':None,'code':'ALREADY_EXISTS','message':'Payment reference exists.'}],'normalized':d}
     except (ValueError,TypeError,ValidationError) as e:errors.append({'field':None,'code':'INVALID_ROW','message':str(e)})

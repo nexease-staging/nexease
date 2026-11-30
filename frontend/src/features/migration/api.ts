@@ -6,6 +6,7 @@ import type {
   CreateMigrationInput,
   MigrationBatch,
   MigrationData,
+  MigrationField,
   MigrationJobData,
   MigrationListData,
   MigrationUploadData,
@@ -111,5 +112,38 @@ export async function importMigration(
       },
     );
 
+  return response.data;
+}
+
+export async function getMigrationSchema(
+  batchId: string,
+): Promise<{ fields: Record<string, MigrationField>; mapping: Record<string, string> }> {
+  const response = await apiRequest<{ schema: { fields: Record<string, MigrationField> }; mapping: Record<string, string> }>(
+    `/migrations/${batchId}/mapping/`,
+  );
+  return { fields: response.data.schema.fields, mapping: response.data.mapping || {} };
+}
+
+
+export async function saveMigrationMapping(
+  batchId: string,
+  mapping: Record<string, string>,
+): Promise<MigrationBatch> {
+  const response = await apiRequest<MigrationData>(
+    `/migrations/${batchId}/mapping/`,
+    { method: "PATCH", body: { mapping } },
+  );
+  return response.data.migration;
+}
+
+
+export async function importMigrationRows(
+  batchId: string,
+  skipInvalidRows: boolean,
+): Promise<MigrationJobData> {
+  const response = await apiRequest<MigrationJobData>(
+    `/migrations/${batchId}/import/`,
+    { method: "POST", body: { skip_invalid_rows: skipInvalidRows } },
+  );
   return response.data;
 }

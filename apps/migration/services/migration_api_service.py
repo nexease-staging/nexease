@@ -12,7 +12,7 @@ from apps.migration.services.migration_batch_service import (
     MigrationBatchService,
 )
 from apps.migration.services.migration_file_parser import (
-    MigrationFileParser,
+    MigrationFileParser, MigrationFileParserError,
 )
 from apps.migration.services.migration_preview_service import (
     MigrationPreviewError,
@@ -107,6 +107,18 @@ class MigrationAPIService:
     ALLOWED_MIGRATION_OPTIONS = {
         "skip_duplicates",
     }
+
+    @staticmethod
+    def _filename(batch):
+        upload_id = getattr(batch, "upload_id", None)
+        if not upload_id:
+            return None
+        try:
+            from apps.core.background_upload_models import BackgroundUpload
+            upload = BackgroundUpload.objects(id=upload_id).only("filename").first()
+            return upload.filename if upload else None
+        except Exception:
+            return None
     # ==================================================
     # INTERNAL VALIDATION HELPERS
     # ==================================================
@@ -521,6 +533,7 @@ class MigrationAPIService:
                 "upload_id",
                 None,
             ),
+            "filename": MigrationAPIService._filename(batch),
             "job_id": getattr(
                 batch,
                 "job_id",
@@ -557,10 +570,15 @@ class MigrationAPIService:
                 0,
             ),
             "validation_issues": [
-                {"row_number": row.get("row_number"), "errors": row.get("errors", [])}
+                {"row_number": row.get("row_number"), "errors": row.get("errors", []), "source": row.get("source") or {}}
                 for row in (getattr(batch, "validation_result", None) or {}).get("rows", [])
                 if not row.get("valid", True)
             ][:200],
+            "existing_rows": sum(1 for row in (getattr(batch, "validation_result", None) or {}).get("rows", []) if row.get("skipped")),
+            "file_summary": {
+                key: (getattr(batch, "validation_result", None) or {}).get(key)
+                for key in ("columns", "mapping", "sheet_name", "header_row")
+            },
             "created_by":
                 created_by_id,
             "created_at":
@@ -816,13 +834,14 @@ class MigrationAPIService:
                 )
             )
 
-            parsed_file = (
-                MigrationFileParser
-                .parse(
-                    filename=upload.filename,
-                    content=upload.content,
-                )
-            )
+            try:
+                parsed_file = MigrationFileParser.parse(filename=upload.filename, content=upload.content)
+            except MigrationFileParserError as exc:
+                raise MigrationAPIValidationError(str(exc), details={"file": [str(exc)]}) from exc
+            if not parsed_file["total_rows"]:
+                message = ("The file has column headings but no rows. Fill in your data below the headings"
+                           " (in a template, use the Data sheet) and upload it again.")
+                raise MigrationAPIValidationError(message, details={"file": [message]})
 
             batch = (
                 MigrationBatchService
@@ -936,6 +955,7 @@ class MigrationAPIService:
         *,
         organization,
         batch_id,
+        skip_invalid_rows=False,
     ):
         if organization is None:
             raise PermissionError(
@@ -965,6 +985,10 @@ class MigrationAPIService:
             raise LookupError(
                 "Migration batch not found."
             )
+
+        if skip_invalid_rows:
+            batch.options = {**(batch.options or {}), "skip_invalid_rows": True}
+            batch.save()
 
         try:
             return (

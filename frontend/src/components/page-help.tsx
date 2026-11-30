@@ -47,7 +47,7 @@ const instructions: Record<string,string> = {
   "finance-audit":"Review finance activity and use the recorded reference to investigate the associated transaction.",
   "document-logs":"Find the document or recipient and open the event details to check delivery status.",
   "background-jobs":"Find the job and inspect its status and failure reason. Check previous attempts before retrying a delivery.",
-  "data-migration":"Choose an import type and download the sample. Upload your data, map columns and correct flagged rows before importing.",
+  "data-migration":"Pick what to import, upload your Excel or CSV (Tally, Busy and Vyapar exports work as they are), check the columns, then import the rows that are ready. Rows that need fixing can be downloaded, corrected and uploaded again.",
   settings:"Choose the setting you want to change. Review its scope and save before leaving.",
   "settings/invoices":"Choose the document template, logo and colour. Save the settings and inspect a generated PDF.",
   "settings/numbering":"Choose the document series, prefix and sequence. Review the example before saving.",

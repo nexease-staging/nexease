@@ -1,4 +1,5 @@
 from .mapping_views import mapping_api
+from .error_report import migration_error_report_api
 from django.urls import (
     path,
 )
@@ -13,6 +14,7 @@ app_name = "migration_api_v1"
 
 urlpatterns = [
     path("migrations/<str:batch_id>/mapping/", mapping_api),
+    path("migrations/<str:batch_id>/errors/", migration_error_report_api, name="migration_error_report"),
     path("migrations/templates/<str:migration_type>/", views.migration_template_api, name="migration_template"),
     path(
         "migrations/",

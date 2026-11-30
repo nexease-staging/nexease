@@ -569,10 +569,18 @@ class MigrationRowValidationService:
                 )
             )
 
+        hsn_code = "".join(ch for ch in str(row.get("hsn_code") or "") if ch.isdigit())
+        if hsn_code and len(hsn_code) not in (4, 6, 8):
+            cls._add_error(errors, field="hsn_code", code="INVALID_HSN", message=f"HSN/SAC code {row.get('hsn_code')} must have 4, 6 or 8 digits.")
+        item_type = str(row.get("item_type") or "").strip().lower()
+        item_type = "service" if item_type.startswith("serv") else "goods"
+
         return {
             "valid": not errors,
             "errors": errors,
             "normalized": {
+                "hsn_code": hsn_code,
+                "item_type": item_type,
                 "sku": sku,
                 "name": name,
                 "description": description,
@@ -629,6 +637,9 @@ class MigrationRowValidationService:
             maximum_length=254,
             errors=errors,
         ).lower()
+
+        if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[A-Za-z]{2,}", email):
+            cls._add_error(errors, field="email", code="INVALID_EMAIL", message=f"email {email} is not a valid e-mail address. Correct it or leave it empty.")
 
         phone = cls._optional_string(
             row.get(
@@ -817,6 +828,9 @@ class MigrationRowValidationService:
             maximum_length=254,
             errors=errors,
         ).lower()
+
+        if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[A-Za-z]{2,}", email):
+            cls._add_error(errors, field="email", code="INVALID_EMAIL", message=f"email {email} is not a valid e-mail address. Correct it or leave it empty.")
 
         phone = cls._optional_string(
             row.get(

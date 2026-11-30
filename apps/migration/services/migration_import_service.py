@@ -225,11 +225,13 @@ class MigrationImportService:
 
 
 
+        skip_invalid = bool((getattr(batch, "options", None) or {}).get("skip_invalid_rows"))
+
         if not validation_result.get(
 
             "can_import"
 
-        ):
+        ) and not (skip_invalid and int(validation_result.get("valid_rows") or 0) > 0):
 
             raise MigrationImportError(
 
@@ -298,13 +300,11 @@ class MigrationImportService:
 
 
             if not row.get("valid"):
-
+                if skip_invalid:
+                    continue
                 raise MigrationImportError(
-
                     "Migration contains "
-
                     "invalid rows."
-
                 )
 
 
@@ -508,6 +508,8 @@ class MigrationImportService:
                 "barcode",
                 "",
             ),
+            "hsn_code": normalized.get("hsn_code", ""),
+            "item_type": normalized.get("item_type", "goods"),
         }
 
         return (
@@ -2439,13 +2441,7 @@ class MigrationImportService:
 
             (
 
-                MigrationBatchService
-
-                .start_import(
-
-                    batch=batch,
-
-                )
+                MigrationBatchService.start_import(batch=batch, allow_invalid=bool((getattr(batch, "options", None) or {}).get("skip_invalid_rows")))
 
             )
 
@@ -2640,6 +2636,9 @@ class MigrationImportService:
                 row_results,
 
         }
+
+        if (getattr(batch, "options", None) or {}).get("skip_invalid_rows"):
+            skipped_rows += int(getattr(batch, "invalid_rows", 0) or 0)
 
         try:
             batch = (

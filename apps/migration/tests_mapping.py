@@ -31,8 +31,6 @@ class MigrationSchemaServiceTestCase(
             [
                 "sku",
                 "name",
-                "category",
-                "unit",
             ],
         )
 
@@ -88,7 +86,8 @@ class MigrationSchemaServiceTestCase(
             },
         )
 
-        self.assertTrue(
+        # Tally ledgers have no codes: NexEase numbers them when the column is missing.
+        self.assertFalse(
             fields["code"]["required"]
         )
 
@@ -130,7 +129,6 @@ class MigrationSchemaServiceTestCase(
                 "SUPPLIERS"
             ),
             [
-                "code",
                 "name",
             ],
         )
@@ -386,11 +384,10 @@ class MigrationMappingServiceTestCase(
                 migration_type="PRODUCTS",
                 source_columns=[
                     "Code",
-                    "Name",
+                    "Description",
                 ],
                 mapping={
                     "sku": "Code",
-                    "name": "Name",
                 },
             )
         )
