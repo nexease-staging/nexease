@@ -21,6 +21,8 @@ class AuthenticationService:
 
     SESSION_CHANNEL = "nexease_session_channel"
 
+    DEMO_SESSION_SECONDS = 2 * 60 * 60
+
     @staticmethod
     def _channel(request):
         if (getattr(settings, "NEXEASE_MOBILE_ENABLED", False)
@@ -38,6 +40,7 @@ class AuthenticationService:
     def login(
         request,
         user,
+        demo=False,
     ):
         AuthenticationService._clear_request_user(request)
         request.session.cycle_key()
@@ -46,6 +49,15 @@ class AuthenticationService:
         ] = str(
             user.id
         )
+
+        if demo:
+            # The shared demo account has many visitors at once, so it does not
+            # take the single login slot that signs other devices out.
+            request.session[AuthenticationService.SESSION_CHANNEL] = "demo"
+            request.session.set_expiry(AuthenticationService.DEMO_SESSION_SECONDS)
+            request.session.modified = True
+            request.session.save()
+            return
 
         channel = AuthenticationService._channel(request)
         request.session[AuthenticationService.SESSION_CHANNEL] = channel
@@ -239,6 +251,13 @@ class AuthenticationService:
             return None
 
         channel = request.session.get(AuthenticationService.SESSION_CHANNEL)
+        if channel == "demo":
+            from apps.saas.demo import is_demo_user
+            if is_demo_user(user):
+                return user
+            AuthenticationService._clear_request_user(request)
+            request.session.flush()
+            return None
         if channel not in {"web", "android"} or not AuthenticationService._slots().find_one({
             "_id": f"{user.id}:{channel}",
             "session_key": request.session.session_key,

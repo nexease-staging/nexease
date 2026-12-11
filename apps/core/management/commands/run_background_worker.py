@@ -110,6 +110,7 @@ class Command(BaseCommand):
         )
 
         next_alert_scan = 0.0
+        next_demo_check = 0.0
         while True:
 
             if ShutdownStateService.is_shutting_down():
@@ -133,6 +134,14 @@ class Command(BaseCommand):
                     next_alert_scan = time.monotonic() + 60
             except Exception:
                 logging.getLogger(__name__).exception('Subscription alert scheduling failed')
+            try:
+                if time.monotonic() >= next_demo_check:
+                    next_demo_check = time.monotonic() + 3600
+                    from apps.saas.demo_seed import refresh_if_due
+                    if refresh_if_due(stdout=self.stdout):
+                        self.stdout.write("Demo account refreshed.")
+            except Exception:
+                logging.getLogger(__name__).exception('Demo account refresh failed')
             for queue_name, deliver in (
                 ('quotation', deliver_one),
                 ('subscription', alerts.deliver_one),

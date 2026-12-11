@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.accounts.api.v1 import views
+from apps.saas.demo import demo_login
 
 
 app_name = "accounts_api_v1"
@@ -17,6 +18,11 @@ urlpatterns = [
         "login/",
         views.login_api,
         name="login",
+    ),
+    path(
+        "demo/",
+        demo_login,
+        name="demo",
     ),
     path(
         "signup/",

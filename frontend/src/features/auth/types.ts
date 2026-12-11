@@ -1,6 +1,8 @@
 export interface AuthenticationState {
   type: "session";
   authenticated: boolean;
+  /** True for the shared, view-only demo account opened from the home page. */
+  demo?: boolean;
 }
 
 export interface AuthenticatedUser {
