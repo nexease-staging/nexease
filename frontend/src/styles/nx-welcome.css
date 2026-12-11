@@ -190,3 +190,13 @@
 .nxw-dl-card>p{color:var(--slate);line-height:1.6}
 .nxw-dl-card ol{list-style:decimal;padding-left:20px;display:grid;gap:8px;font-size:14.5px;line-height:1.55}
 .nxw-dl-web{background:var(--mint);border-color:transparent}
+
+/* demo account */
+.nxw-demo-wrap{display:inline-flex;flex-direction:column;gap:6px}
+.nxw-demo{border:0;cursor:pointer;text-align:left;font:inherit}
+.nxw-demo[data-tone="light"]{background:var(--mint);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--em)}
+.nxw-demo svg{color:var(--em);flex:none}
+.nxw-demo:disabled,.nxw-nav-demo:disabled{cursor:progress;opacity:.75}
+.nxw-demo-error{max-width:300px;font-size:13px;color:#b42318}
+.nxw-nav-demo{border:0;background:none;font:inherit;font-weight:650;color:var(--em);cursor:pointer;padding:6px 2px;border-bottom:2px solid transparent}
+.nxw-nav-demo:hover{border-bottom-color:var(--em)}

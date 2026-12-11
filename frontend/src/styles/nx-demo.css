@@ -1,0 +1,10 @@
+/* Demo account banner: a quiet amber strip, so it reads as a notice and not an error. */
+.nx-demo-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:8px 16px;background:#fff6dd;border-bottom:1px solid #f0d58a;color:#3d2e00;font-size:13.5px;line-height:1.4}
+.nx-demo-banner p{margin:0}
+.nx-demo-banner div{display:flex;gap:8px;flex-wrap:wrap}
+.nx-demo-banner button{border-radius:999px;padding:6px 14px;font-weight:650;font-size:13px;cursor:pointer}
+.nx-demo-start{background:#008b6c;color:#fff;border:0}
+.nx-demo-start:hover{background:#00745a}
+.nx-demo-exit{background:transparent;color:#3d2e00;border:1px solid #c9a646}
+.nx-demo-banner button:disabled{opacity:.6;cursor:progress}
+.nx-demo-banner button:focus-visible{outline:3px solid #082f49;outline-offset:2px}

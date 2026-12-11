@@ -6,6 +6,7 @@ import ContactNexEase from "@/components/contact-nexease";
 import Relay from "@/components/marketing/relay";
 import SiteNav from "@/components/marketing/site-nav";
 import { AndroidButton, ConnectorButton } from "@/components/marketing/download-buttons";
+import { DemoButton } from "@/components/marketing/demo-button";
 import Pricing from "@/features/saas/pricing";
 
 const fromTally = ["Companies, groups and ledgers with balances, GSTIN and contacts", "Every voucher: sales, purchase, receipt, payment, journal, notes, orders", "Stock items, units, godowns and closing stock",
@@ -42,9 +43,10 @@ export default function Home() {
             <p>NexEase keeps TallyPrime and your phone in sync, both ways. See outstanding, stock and every voucher live, send a ledger on WhatsApp from anywhere, and run billing, GST, inventory and payroll in the same place.</p>
             <div className="nxw-hero-cta">
               <ConnectorButton />
+              <DemoButton variant="light" />
               <Link href="/signup" className="nxw-text-cta">Create your workspace first <ArrowUpRight size={17} /></Link>
             </div>
-            <p className="nxw-fine">Free 14-day trial. The connector pairs with your NexEase workspace using a one-time code.</p>
+            <p className="nxw-fine">Free 14-day trial. The demo opens a sample furniture business with invoices, stock, GST, banking and payroll already filled in; nothing you try there is saved.</p>
           </div>
         </div>
         <div className="nxw-wrap"><Relay /></div>
@@ -195,7 +197,7 @@ export default function Home() {
         <div className="nxw-wrap">
           <h2>Bring Tally to your phone today</h2>
           <p>Create a workspace, install the connector on the Tally computer, and your figures are on your phone in minutes.</p>
-          <div className="nxw-final-cta"><ConnectorButton tone="light" /><AndroidButton tone="light" /><Link href="/signup" className="nxw-final-start">Create your workspace <ArrowUpRight size={18} /></Link></div>
+          <div className="nxw-final-cta"><ConnectorButton tone="light" /><DemoButton variant="light" /><AndroidButton tone="light" /><Link href="/signup" className="nxw-final-start">Create your workspace <ArrowUpRight size={18} /></Link></div>
           <p className="nxw-legal">Tally and TallyPrime are trademarks of Tally Solutions Pvt. Ltd. NexEase is not affiliated with Tally Solutions; the names are used only to describe compatibility.</p>
         </div>
       </section>

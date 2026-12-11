@@ -1,3 +1,4 @@
+from apps.saas.demo import is_demo_user
 from apps.core.services.api_serialization_service import (
     APISerializationService,
 )
@@ -246,6 +247,11 @@ class AccountAPISerializer:
                 "authenticated":
                     bool(
                         authenticated
+                    ),
+
+                "demo":
+                    is_demo_user(
+                        user
                     ),
             },
 

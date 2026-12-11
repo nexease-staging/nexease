@@ -32,7 +32,9 @@ def overview(now=None):
     now = now or datetime.utcnow()
     db = get_db()
     plans = {p.code: p for p in Plan.objects}
-    orgs = {str(o.id): o for o in Organization.objects.only('id', 'name', 'email', 'created_at')}
+    from .demo_seed import current_demo_org_id
+    demo = current_demo_org_id()  # the public demo business is not a customer
+    orgs = {str(o.id): o for o in Organization.objects.only('id', 'name', 'email', 'created_at') if str(o.id) != demo}
     members = {m.organization_id: m for m in Membership.objects(organization_id__in=list(orgs))}
 
     counts = Counter(); by_plan = {code: {'name': p.name, 'paying': 0, 'trial': 0} for code, p in plans.items()}

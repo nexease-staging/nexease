@@ -414,6 +414,7 @@ MIDDLEWARE = [
 
     "apps.accounts.middleware.MongoAuthenticationMiddleware",
     "apps.saas.middleware.SaaSMiddleware",
+    "apps.saas.demo.DemoReadOnlyMiddleware",
 
     # ==============================================
     # DJANGO MESSAGES
