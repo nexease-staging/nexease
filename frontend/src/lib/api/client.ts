@@ -12,7 +12,9 @@ import type {
 } from "@/lib/api/types";
 
 const configuredBaseURL = process.env.NEXT_PUBLIC_API_BASE_URL || '';
-export const API_BASE_URL = (savedServer() || configuredBaseURL).replace(/\/+$/, '');
+/** Set on web builds whose API is on another site: requests go through this app's own address. */
+const proxyPath = process.env.NEXT_PUBLIC_API_PROXY || '';
+export const API_BASE_URL = (savedServer() || proxyPath || configuredBaseURL).replace(/\/+$/, '');
 function mobileHeaders(): Record<string, string> {
   return Capacitor.isNativePlatform() ? { Origin: 'https://localhost' } : {};
 }
@@ -60,7 +62,17 @@ function buildURL(path: string): string {
     ? path
     : `/${path}`;
 
-  return `${savedServer() || API_BASE_URL}${normalizedPath}`;
+  const server = savedServer();
+  if (!server && proxyPath) return proxiedURL(normalizedPath);
+  return `${server || API_BASE_URL}${normalizedPath}`;
+}
+
+/** The proxy adds the trailing slash back; sending it would make Next redirect every call first. */
+export function proxiedURL(path: string): string {
+  const mark = path.indexOf('?');
+  const pathname = mark < 0 ? path : path.slice(0, mark);
+  const query = mark < 0 ? '' : path.slice(mark);
+  return `${proxyPath}${pathname.replace(/\/+$/, '')}${query}`;
 }
 
 function isUnsafeMethod(method: string): boolean {
