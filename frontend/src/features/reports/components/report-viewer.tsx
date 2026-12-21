@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, ArrowUp, FileSpreadsheet, MessageCircle, Printer, RefreshCw, Search, Star, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, FileDown, FileSpreadsheet, MessageCircle, Printer, RefreshCw, Search, Star, TrendingDown, TrendingUp } from "lucide-react";
 import { ActionIcon } from "@/components/list/list-kit";
 import EmptyState from "@/components/ui/empty-state";
 import { notify } from "@/components/nex-feedback";
 import { useAuth } from "@/features/auth/auth-context";
 import { downloadCsv } from "@/lib/export-csv";
+import { apiBinaryRequest } from "@/lib/api/client";
+import { downloadBlob } from "@/lib/browser/download";
 import { change, formatValue, periodLabel, periodPresets, useReport, type ReportColumn, type ReportData, type ReportRow } from "../api";
 import { favourites, findReport, recent } from "../catalog";
 import ReportChart from "./report-chart";
@@ -49,6 +51,7 @@ export default function ReportViewer({ id }: { id: string }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const [filter, setFilter] = useState("");
   const [starred, setStarred] = useState(() => (typeof window === "undefined" ? false : favourites.list().includes(id)));
+  const [excelBusy, setExcelBusy] = useState(false);
   const entry = findReport(id);
   const report = useReport(id, range.from, range.to, compare);
   const data = report.data;
@@ -88,9 +91,23 @@ export default function ReportViewer({ id }: { id: string }) {
     void downloadCsv(fileName, [...rows, totalRow], columns).catch((e: unknown) => notify(e instanceof Error ? e.message : "Export failed.", "error"));
   }
 
+  async function exportExcel() {
+    if (!data) return;
+    setExcelBusy(true);
+    try {
+      const query = new URLSearchParams({ report: id, from: data.period.from, to: data.period.to, format: "xlsx" });
+      const file = await apiBinaryRequest(`/business/reports/run/?${query}`);
+      await downloadBlob(file.blob, file.filename || `${fileName}.xlsx`);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Export failed.", "error");
+    } finally {
+      setExcelBusy(false);
+    }
+  }
+
   function share() {
     if (!data) return;
-    const lines = [`${entry!.title}${business ? ` — ${business}` : ""}`, data.dated ? shortRange(data.period.from, data.period.to) : "Current stock", ""];
+    const lines = [`${entry!.title}${business ? ` — ${business}` : ""}`, data.dated ? shortRange(data.period.from, data.period.to) : "As on today", ""];
     for (const k of kpis) lines.push(`${k.label}: ${formatValue(data.totals[k.key], k.type)}`);
     const top = rows.slice(0, 5);
     const first = data.columns[0], money = data.columns.find((c) => c.type === "money");
@@ -112,10 +129,11 @@ export default function ReportViewer({ id }: { id: string }) {
         <div className="min-w-0">
           <Link href="/reports" className="nxr-back nxr-noprint"><ArrowLeft size={15} aria-hidden="true" />Reports</Link>
           <h1>{entry.title}</h1>
-          <p className="nx-muted">{data ? (data.dated ? shortRange(data.period.from, data.period.to) : "Current stock, all warehouses") : entry.description}{business ? ` · ${business}` : ""}</p>
+          <p className="nx-muted">{data ? (data.dated ? shortRange(data.period.from, data.period.to) : "As on today") : entry.description}{business ? ` · ${business}` : ""}</p>
         </div>
         <div className="nxl-toolbar nxr-noprint nxr-keep">
           <ActionIcon icon={Star} label={starred ? "Remove from favourites" : "Add to favourites"} onClick={() => setStarred(favourites.toggle(id).includes(id))} />
+          <ActionIcon icon={FileDown} label="Export Excel" onClick={() => void exportExcel()} disabled={!data?.rows.length} busy={excelBusy} />
           <ActionIcon icon={FileSpreadsheet} label="Export CSV" onClick={exportCsv} disabled={!data?.rows.length} />
           <ActionIcon icon={Printer} label="Print or save as PDF" onClick={() => window.print()} disabled={!data} />
           <ActionIcon icon={MessageCircle} label="Share summary on WhatsApp" onClick={share} disabled={!data} />

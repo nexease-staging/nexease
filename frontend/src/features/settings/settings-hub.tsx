@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Blocks, Building2, CheckCircle2, ChevronRight, Circle, FileText, Hash, KeyRound, Mail, Palette, Search,
-  ShieldCheck, Tags, UserCog, Users, type LucideIcon,
+  Archive, ShieldCheck, Tags, UserCog, Users, type LucideIcon,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-provider";
 import MailboxSettings from "@/features/business/mailbox-settings";
@@ -35,6 +35,7 @@ const groups: Array<{ name: string; cards: Card[] }> = [
       { title: "Roles", description: "What each role can see and do.", href: "/settings/roles", permission: "roles.read", icon: UserCog },
       { title: "Permissions", description: "Every permission, grouped by module.", href: "/settings/permissions", permission: "permissions.read", icon: KeyRound },
       { title: "Login activity", description: "Sign-ins, failed attempts and blocked access.", href: "/settings/audit", permission: "accounting_audit.read", icon: ShieldCheck },
+      { title: "Export all data", description: "Every report and every record in one ZIP, for backup or moving to other software.", href: "/settings/export", permission: "organizations.update", icon: Archive },
     ],
   },
 ];

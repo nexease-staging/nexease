@@ -421,6 +421,12 @@ def run(request, report, start, end):
             raise PermissionError("Stock reports need the inventory.read permission.")
         title = "Low stock summary" if group == "low" else "Stock summary by category"
         return (title, *inventory_report(org, group, permitted(request, "products.read_cost")), False)
+    from .report_registers import REGISTERS
+    if report in REGISTERS:
+        title, permission, dated, build = REGISTERS[report]
+        if not permitted(request, permission):
+            raise PermissionError(f"This report needs the {permission} permission.")
+        return (title, *build(org, start, end, {"can_cost": permitted(request, "products.read_cost")}), dated)
     raise ValueError("Unknown report.")
 
 
@@ -486,6 +492,8 @@ def run_report(request):
     except ValueError as exc:
         return R.validation_error(message=str(exc), request=request)
     kinds = {c["key"]: c["type"] for c in columns}
+    if request.GET.get("format") == "xlsx":
+        return xlsx_response(title, start, end, dated, columns, rows, totals, notes)
     return R.success(data={
         "id": report, "title": title, "dated": dated,
         "period": {"from": start.isoformat(), "to": end.isoformat()},
@@ -494,3 +502,80 @@ def run_report(request):
         "totals": {k: shape(v, kinds[k]) for k, v in totals.items()},
         "previous": previous, "chart": chart, "notes": notes,
     }, request=request)
+
+
+def workbook_sheet(wb, title, columns, rows, totals=None, heading=None, notes=()):
+    """Adds one typed sheet (numbers stay numbers in Excel) and returns it."""
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+    ws = wb.create_sheet(safe_sheet_name(title, wb.sheetnames))
+    if heading:
+        ws.append([heading])
+        ws["A1"].font = Font(bold=True, size=13)
+        ws.append([])
+    ws.append([c["label"] for c in columns])
+    header = ws.max_row
+    for cell in ws[header]:
+        cell.font = Font(bold=True)
+    formats = {"money": "#,##0.00", "qty": "#,##0.00", "percent": "0.00", "int": "0"}
+    for row in rows:
+        values = []
+        for c in columns:
+            v = row.get(c["key"])
+            if c["type"] in ("money", "qty", "percent"):
+                v = float(Decimal(str(v or 0)))
+            elif c["type"] == "int":
+                v = int(v or 0)
+            elif c["type"] == "date" and v:
+                try:
+                    v = date.fromisoformat(str(v)[:10])
+                except ValueError:
+                    pass
+            values.append("" if v is None else v)
+        ws.append(values)
+    if totals:
+        ws.append([("Total" if i == 0 else (float(totals[c["key"]]) if c["key"] in totals else "")) for i, c in enumerate(columns)])
+        for cell in ws[ws.max_row]:
+            cell.font = Font(bold=True)
+    for i, c in enumerate(columns, start=1):
+        letter = get_column_letter(i)
+        if c["type"] in formats:
+            for cell in ws[letter][header:]:
+                cell.number_format = formats[c["type"]]
+        elif c["type"] == "date":
+            for cell in ws[letter][header:]:
+                cell.number_format = "DD-MM-YYYY"
+        width = max([len(str(c["label"]))] + [len(str(r.get(c["key"]) or "")) for r in rows[:500]])
+        ws.column_dimensions[letter].width = min(max(width + 2, 10), 60)
+    ws.freeze_panes = ws.cell(row=header + 1, column=1)
+    for note in notes:
+        ws.append([])
+        ws.append([note])
+    return ws
+
+
+def safe_sheet_name(title, taken):
+    name = "".join(ch for ch in title if ch not in '[]:*?/\\')[:31] or "Sheet"
+    base, n = name, 2
+    while name in taken:
+        suffix = f" ({n})"
+        name = base[: 31 - len(suffix)] + suffix
+        n += 1
+    return name
+
+
+def xlsx_response(title, start, end, dated, columns, rows, totals, notes):
+    from io import BytesIO
+
+    from django.http import HttpResponse
+    from openpyxl import Workbook
+    wb = Workbook()
+    wb.remove(wb.active)
+    period = f"{start.strftime('%d-%m-%Y')} to {end.strftime('%d-%m-%Y')}" if dated else f"As on {date.today().strftime('%d-%m-%Y')}"
+    workbook_sheet(wb, title, columns, rows, totals, heading=f"{title} — {period}", notes=notes)
+    out = BytesIO()
+    wb.save(out)
+    slug = "".join(ch if ch.isalnum() else "-" for ch in title.lower()).strip("-")
+    response = HttpResponse(out.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    response["Content-Disposition"] = f'attachment; filename="{slug}-{start.isoformat()}-to-{end.isoformat()}.xlsx"'
+    return response

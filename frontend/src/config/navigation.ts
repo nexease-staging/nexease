@@ -3,6 +3,7 @@ import type {
 } from "lucide-react";
 
 import {
+  Archive,
   Contact,
   Database,
   ListChecks,
@@ -126,7 +127,6 @@ export const navigationSections:
           permission: "sales_orders.read",
         },
         {label: "Estimates / Quotations", href: "/quotations", icon: FileText, permission:"invoices.read"},
-        {label: "Reports", href: "/reports", icon: ChartSpline},
         {
           label: "Invoices",
           href: "/invoices",
@@ -306,6 +306,8 @@ export const navigationSections:
     {
       label: "Administration",
       items: [
+        { label: "Reports", href: "/reports", icon: ChartSpline },
+        { label: "Export all data", href: "/settings/export", icon: Archive, permission: "organizations.update" },
         {
           label: "Invoice formats & logo",
           href: "/settings/invoices",

@@ -1,6 +1,7 @@
 import {
-  AlarmClock, ArrowDownUp, BadgePercent, BookOpen, Boxes, ChartLine, ChartNoAxesCombined, ClipboardList, FileText, Landmark,
-  Layers, PackageMinus, PiggyBank, ReceiptIndianRupee, ReceiptText, Scale, ShoppingCart, Tags, TrendingUp, Truck, Users, Wallet,
+  AlarmClock, ArrowDownUp, BadgePercent, Banknote, BookOpen, Boxes, CalendarCheck, ChartLine, ChartNoAxesCombined, ClipboardList, Contact, FileMinus2,
+  FilePlus2, FileText, HandCoins, IdCard, Landmark, Layers, ListTree, PackageMinus, PiggyBank, QrCode, ReceiptIndianRupee, ReceiptText, Route, Scale,
+  ShoppingCart, Tags, TrendingUp, Truck, Users, Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -43,6 +44,23 @@ export const reportGroups: ReportGroup[] = [
       r("sales/discount", "Invoice discounts", "Invoices with discounts and the discount rate", BadgePercent, "invoices.read"),
       r("sales/item-discount", "Item-wise discounts", "Discount given per item", BadgePercent, "invoices.read"),
       r("/accounts-receivable", "Customer outstanding", "Who owes you, with aging", AlarmClock, "invoices.read"),
+      r("notes/credit", "Credit notes", "Credit notes with GST and what is still to adjust", FileMinus2, "credit_notes.read"),
+    ],
+  },
+  {
+    name: "Payments",
+    reports: [
+      r("payments/received", "Payments received", "Every receipt from customers, by method and account", HandCoins, "customer_payments.read"),
+      r("payments/paid", "Payments made", "Every payment to suppliers, by method and account", Banknote, "supplier_payments.read"),
+    ],
+  },
+  {
+    name: "Documents",
+    reports: [
+      r("documents/quotations", "Quotations", "Estimates given to customers and their status", FilePlus2, "invoices.read"),
+      r("documents/challans", "Delivery challans", "Goods sent without a sale, with value and GST", Truck, "invoices.read"),
+      r("documents/eway-bills", "E-way bills", "E-way bill numbers, vehicles, distance and validity", Route, "invoices.read"),
+      r("documents/einvoices", "E-invoice (IRN) status", "Which B2B invoices have an IRN and which still need one", QrCode, "invoices.read"),
     ],
   },
   {
@@ -54,6 +72,7 @@ export const reportGroups: ReportGroup[] = [
       r("purchases/category", "Purchases by item category", "Purchases grouped by product category", Layers, "bills.read"),
       r("purchases/party-item", "Supplier and item", "What you bought from each supplier", ClipboardList, "bills.read"),
       r("/accounts-payable", "Supplier outstanding", "What you owe, oldest first", Wallet, "bills.read"),
+      r("notes/debit", "Debit notes", "Debit notes raised on suppliers", FileMinus2, "vendor_debit_notes.read"),
     ],
   },
   {
@@ -72,8 +91,8 @@ export const reportGroups: ReportGroup[] = [
     reports: [
       r("inventory/low", "Low stock summary", "Items at or below their reorder level", PackageMinus, "inventory.read"),
       r("inventory/category", "Stock by category", "Quantity and value at cost per category", Layers, "inventory.read"),
-      r("/inventory", "Stock summary", "Current stock by item and warehouse", Boxes, "inventory.read"),
-      r("/stock-movements", "Stock movements", "Every stock in and out", ArrowDownUp, "inventory.read"),
+      r("inventory/summary", "Stock summary", "Current stock by item and warehouse", Boxes, "inventory.read"),
+      r("inventory/movements", "Stock movements", "Every stock in and out", ArrowDownUp, "inventory.read"),
     ],
   },
   {
@@ -101,9 +120,26 @@ export const reportGroups: ReportGroup[] = [
       r("/cash-flow", "Cash flow", "Money in and out of bank and cash", Wallet, "bank_transactions.read"),
       r("/trial-balance", "Trial balance", "Debit and credit balance per ledger", BookOpen, "trial_balance.read"),
       r("/general-ledger", "General ledger", "Every posting for a ledger account", BookOpen, "general_ledger.read"),
-      r("/journal-entries", "Day book", "All journal entries by date", BookOpen, "journal_entries.read"),
-      r("/banking", "Bank statements", "Bank and cash account transactions", Landmark, "bank_accounts.read"),
-      r("/workforce/advances", "Employee advances", "Advances given and recovered", Users, "payroll.read"),
+      r("accounts/daybook", "Day book", "Every journal line by date", BookOpen, "journal_entries.read"),
+      r("banking/transactions", "Bank and cash transactions", "Money in and out of every bank and cash account", Landmark, "bank_transactions.read"),
+      r("accounts/chart", "Chart of accounts", "Every ledger account with its group", ListTree, "chart_of_accounts.read"),
+    ],
+  },
+  {
+    name: "Workforce",
+    reports: [
+      r("workforce/employees", "Employee list", "Staff with designation, pay basis and rate", IdCard, "payroll.read"),
+      r("workforce/attendance", "Attendance summary", "Days and hours worked per employee", CalendarCheck, "labour.read"),
+      r("workforce/payroll", "Payroll register", "Gross, deductions and net pay per employee per month", Wallet, "payroll.read"),
+      r("workforce/advances", "Employee advances", "Advances given, recovered and still due", Users, "payroll.read"),
+    ],
+  },
+  {
+    name: "Lists",
+    reports: [
+      r("masters/customers", "Customer list", "Every customer with GSTIN, contact and outstanding", Contact, "customers.read"),
+      r("masters/suppliers", "Supplier list", "Every supplier with GSTIN, contact and payable", Truck, "suppliers.read"),
+      r("masters/items", "Item list", "Every item with HSN, prices and stock", Tags, "products.read"),
     ],
   },
 ];

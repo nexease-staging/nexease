@@ -14,6 +14,7 @@ class BackgroundJobService:
         "NOTIFICATION",
         "DATA_MIGRATION_VALIDATE",
         "DATA_MIGRATION_IMPORT",
+        "MASTER_EXPORT",
     }
 
     DEFAULT_MAX_ATTEMPTS = 3
