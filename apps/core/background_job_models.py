@@ -34,6 +34,7 @@ class BackgroundJob(Document):
             "NOTIFICATION",
             "DATA_MIGRATION_VALIDATE",
             "DATA_MIGRATION_IMPORT",
+            "MASTER_EXPORT",
         ),
     )
 

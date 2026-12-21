@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Circle, CircleAlert, Download, RefreshCw } from "lucide-react";
+import { Archive, CheckCircle2, Circle, CircleAlert, Download, RefreshCw } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-context";
 import { hasPermission } from "@/lib/authorization/permissions";
 import { exportWorkbook } from "@/features/business/workspace";
@@ -44,6 +45,7 @@ export default function MigrationHub() {
   const next = order.slice(order.findIndex((k) => k.type === selected) + 1).find((k) => !imported.has(k.type));
   const canImport = can("migration.create") && can("migration.validate") && can("migration.import") && (selected !== "EMPLOYEES" || can("payroll.manage"));
   const refresh = () => qc.invalidateQueries({ queryKey: ["migrations"] });
+  const isAdmin = authentication?.role.name === "Admin";
 
   return (
     <div className="nmg">
@@ -54,6 +56,13 @@ export default function MigrationHub() {
         </div>
         <button type="button" className="nmg-icon" aria-label="Refresh" onClick={() => void refresh()}><RefreshCw size={16} aria-hidden="true" /></button>
       </div>
+
+      {isAdmin ? (
+        <Link href="/settings/export" className="nxr-export-link nmg-export-link">
+          <Archive size={18} aria-hidden="true" />
+          <span><strong>Moving from NexEase to other software?</strong> Export all data makes one ZIP of your whole business: every report, transaction and record.</span>
+        </Link>
+      ) : null}
 
       <div className="nmg-layout">
         <nav className="nmg-plan" aria-label="What to import">

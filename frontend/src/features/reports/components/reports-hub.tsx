@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Clock, FileSpreadsheet, Search, Star } from "lucide-react";
+import { Archive, ChevronRight, Clock, FileSpreadsheet, Search, Star } from "lucide-react";
 import EmptyState from "@/components/ui/empty-state";
 import { useAuth } from "@/features/auth/auth-context";
 import { hasPermission } from "@/lib/authorization/permissions";
@@ -51,9 +51,15 @@ export default function ReportsHub() {
       <header className="nxl-header">
         <div className="min-w-0">
           <h1>Reports</h1>
-          <p className="nx-muted">Sales, purchases, GST, stock, profit and accounts. Star the ones you use most.</p>
+          <p className="nx-muted">Every part of the business: sales, purchases, GST, payments, stock, accounts, workforce and lists. Each one exports to Excel or CSV.</p>
         </div>
       </header>
+      {authentication.role.name === "Admin" ? (
+        <Link href="/settings/export" className="nxr-export-link">
+          <Archive size={18} aria-hidden="true" />
+          <span><strong>Need everything at once?</strong> Export all data makes one ZIP with every report and every record, for backup or moving to other software.</span>
+        </Link>
+      ) : null}
       <label className="nxl-search nxr-hub-search">
         <Search size={16} aria-hidden="true" />
         <input type="search" aria-label="Search reports" placeholder="Search reports, e.g. HSN, profit, customer" value={search} onChange={(e) => setSearch(e.target.value)} />
