@@ -81,3 +81,10 @@ describe('Reports menu', () => {
     }
   });
 });
+
+describe('links between import and export', () => {
+  it('export page links to Data migration', async () => {
+    show();
+    expect(await screen.findByRole('link', {name: 'Data migration'})).toHaveAttribute('href', '/data-migration');
+  });
+});

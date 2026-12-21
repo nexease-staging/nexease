@@ -94,7 +94,7 @@ export default function MasterExport() {
       <header className="nxl-header">
         <div className="min-w-0">
           <h1>Export all data</h1>
-          <p className="nx-muted">Your whole business in one ZIP file: for a backup, for your CA, or to move to other software.</p>
+          <p className="nx-muted">Your whole business in one ZIP file: for a backup, for your CA, or to move to other software. Coming into NexEase instead? Use <Link href="/data-migration">Data migration</Link>.</p>
         </div>
       </header>
 

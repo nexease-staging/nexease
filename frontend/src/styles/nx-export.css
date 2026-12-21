@@ -21,3 +21,4 @@
 .nxr-export-link:hover{border-color:var(--nx-primary);background:var(--nx-primary-soft)}
 .nxr-export-link svg{color:var(--nx-primary);flex:none}
 @media (max-width:640px){.nx-export-list li{grid-template-columns:minmax(0,1fr) auto}.nx-export-actions{grid-column:1/-1}}
+.nmg-export-link{margin-bottom:16px}
